@@ -27,8 +27,8 @@ Interface 0 has no macOS driver attached, so `capture` doesn't need root, a kern
 1. Reset the bridge (`0xe7=0x3a`, `0xe0=0x08`).
 2. Reset the sensor and read its ID. It should be `7721`.
 3. Write `ov534_reg_initdata` and `ov772x_reg_initdata`.
-4. Write the VGA bridge and sensor tables.
-5. Set the frame rate (30 fps: sensor `0x11=0x04`, `0x0d=0x81`, bridge `0xe5=0x02`).
+4. Write the VGA or QVGA bridge and sensor tables. QVGA sets sensor `0x12=0x41` and a 76800-byte frame size.
+5. Set the frame rate from `rate_vga` or `rate_qvga`: sensor clock divider `0x11`, sensor `0x0d`, bridge clock `0xe5`. For example, VGA at 30 fps is `0x04`, `0x81`, `0x02`. The reference driver's faster rates (83 fps VGA, 205/290 fps QVGA) give partly corrupt video and are left out.
 6. Enable auto gain, exposure and white balance.
 7. Turn on the LED and start the stream (`0xe0=0x00`).
 
@@ -37,7 +37,7 @@ Interface 0 has no macOS driver attached, so `capture` doesn't need root, a kern
 Frames arrive as **bulk IN on endpoint 0x81**. `capture` keeps 5 × 64 KiB transfers in flight.
 
 - The stream is split into fixed **2048-byte payloads**, each starting with a **12-byte UVC-style header**. The header contains the flags `FID`, `EOF`, `PTS` and `ERR`, and a 32-bit PTS (presentation timestamp).
-- A frame starts when the FID or PTS changes. It ends on `EOF`, and only counts if exactly 640 × 480 = 307200 bytes arrived. Otherwise it's dropped.
+- A frame starts when the FID or PTS changes. It ends on `EOF`, and only counts if exactly width × height bytes arrived (307200 for VGA, 76800 for QVGA). Otherwise it's dropped.
 - A frame's last payload is short. That short USB packet ends the bulk transfer, so the next frame starts at the beginning of a new transfer.
 - Don't find headers by searching for the byte `0x0C`: pixel data contains it too. `./capture --selftest` covers exactly this case.
 
@@ -52,7 +52,9 @@ OBS's extension has two streams: a *source* that apps read and a *sink* that acc
 1. Find the device named `OBS Virtual Camera` (`kCMIOHardwarePropertyDevices` + `kCMIOObjectPropertyName`).
 2. Pick the stream whose `kCMIOStreamPropertyDirection` is `0`. That's the sink.
 3. Call `CMIOStreamCopyBufferQueue` with a non-NULL callback, then `CMIODeviceStartStream`.
-4. For each frame: create an IOSurface-backed 1920×1080 BGRA `CVPixelBuffer`, wrap it in a `CMSampleBuffer`, and `CMSimpleQueueEnqueue` it.
+4. For each frame: create an IOSurface-backed 1920×1080 BGRA `CVPixelBuffer`, wrap it in a `CMSampleBuffer`, and `CMSimpleQueueEnqueue` it. If the queue is full, skip the frame before doing the debayer and scaling work.
+
+The extension advertises 60 fps, but its timer pulls from the sink 180 times a second (3 × 60) and forwards every frame. Measured on macOS 27.2: an app received about 175 fps from 320×240 at 187 fps.
 
 Each of these mistakes produced a black feed during development:
 

@@ -2,9 +2,8 @@
 
 Use a Sony **PlayStation 3 Eye** camera as a webcam in FaceTime, Zoom, Teams, Chrome and any other macOS app. No kernel extension, no SIP changes and no paid Apple Developer account.
 
-![PS3 Eye Camera](ps3eye_camera_2.jpeg)
-
-- 640×480 at 30 fps, with auto exposure, gain and white balance
+- 640×480 at up to 75 fps, or 320×240 at up to 187 fps
+- Auto exposure, gain and white balance
 - Userspace driver built on [libusb](https://libusb.info). No root needed.
 - Appears to apps as **"OBS Virtual Camera"**, via the free [OBS Studio](https://obsproject.com) camera extension
 - One small C file
@@ -47,12 +46,30 @@ frames 299  sent 299  queue-full 0  queued 0
 
 Press `Ctrl-C` to stop. The virtual camera then goes back to OBS's placeholder image.
 
+## Resolution and frame rate
+
+Add these options to any command:
+
+| Option | Effect |
+|---|---|
+| *(none)* | 640×480 at 30 fps |
+| `--fps N` | Frame rate. The closest supported rate at or below `N` is used, and printed at start-up. |
+| `--qvga` | 320×240 instead of 640×480 |
+
+Supported rates:
+- **640×480:** 2, 3, 5, 8, 10, 15, 20, 25, 30, 40, 50, 60, 75 fps
+- **320×240:** 2, 3, 5, 7, 10, 12, 15, 17, 30, 37, 40, 50, 60, 75, 90, 100, 125, 137, 150, 187 fps
+
+Examples: `./capture --fps 60 --vcam`, `./capture --qvga --fps 187 --vcam`.
+
+Higher frame rates mean shorter exposures, so the picture gets darker and noisier in dim rooms. For video calls, 30 or 60 fps at 640×480 looks best. OBS Virtual Camera advertises 60 fps to apps, but it forwards faster streams too: in testing, an app received about 175 fps from `--qvga --fps 187`.
+
 ## Other commands
 
 | Command | What it does |
 |---|---|
-| `./capture 5 frame.ppm` | Stream for 5 seconds, print the fps and save the last frame. View it with `sips -s format png frame.ppm --out frame.png`. |
-| `./capture --selftest` (or `make test`) | Check the USB packet parser. No camera needed. |
+| `./capture 5 frame.ppm` | Stream for 5 seconds, print the measured fps and save the last frame. View it with `sips -s format png frame.ppm --out frame.png`. |
+| `./capture --selftest` (or `make test`) | Check the USB packet parser at both resolutions. No camera needed. |
 | `make vcam_probe && ./vcam_probe` | Read "OBS Virtual Camera" like an app does and report what it receives (troubleshooting). |
 
 ## Troubleshooting
@@ -69,7 +86,7 @@ Press `Ctrl-C` to stop. The virtual camera then goes back to OBS's placeholder i
 
 - The camera appears as "OBS Virtual Camera", and that name can't be changed without our own signed Camera Extension, which needs a paid Apple Developer account.
 - `capture --vcam` must stay running in a terminal while you use the camera.
-- Only 640×480 at 30 fps for now. The hardware also supports 320×240 and up to 60 fps (VGA) or 187 fps (QVGA).
+- Settings such as exposure and white balance are automatic. There are no manual controls yet.
 - The 4-microphone array isn't handled here. macOS already supports it as a USB audio device.
 
 ## How it works
