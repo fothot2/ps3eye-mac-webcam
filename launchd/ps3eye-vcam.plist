@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent that runs "capture --vcam" at login and restarts it if it exits
+  (for example when the camera is unplugged, it retries every 30 seconds).
+  REPO_DIR is replaced with the absolute path of this repository on install; see README.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>local.ps3eye.vcam</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>REPO_DIR/capture</string>
+		<string>--vcam</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>REPO_DIR</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>/dev/null</string>
+	<key>StandardErrorPath</key>
+	<string>REPO_DIR/vcam-error.log</string>
+</dict>
+</plist>
