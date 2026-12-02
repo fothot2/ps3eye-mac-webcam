@@ -1,4 +1,4 @@
-# PS3 Eye webcam on Apple Silicon Macs
+# PS3 Eye webcam on Macs (Apple Silicon and Intel)
 
 Use a Sony **PlayStation 3 Eye** camera as a webcam in FaceTime, Zoom, Teams, Chrome and any other macOS app. No kernel extension, no SIP changes and no paid Apple Developer account.
 
@@ -8,11 +8,13 @@ Use a Sony **PlayStation 3 Eye** camera as a webcam in FaceTime, Zoom, Teams, Ch
 - Appears to apps as **"OBS Virtual Camera"**, via the free [OBS Studio](https://obsproject.com) camera extension
 - One small C file
 
-Tested on a MacBook Pro M1 with macOS 27.2 and OBS 33.0.1.
+Tested on:
+- MacBook Pro M1, macOS 27.2, OBS 33.0.1
+- Intel Mac Pro (2019, MacPro7,1, 8-core i9), macOS 15.0, OBS 32.2.2, Homebrew libusb 1.0.30: builds without warnings, `make test` passes, 640×480 at 29.8 fps with 0 dropped frames through two chained USB 2.0 hubs, and in daily use as a FaceTime/QuickTime webcam via the LaunchAgent below.
 
 ## Requirements
 
-- An Apple Silicon Mac (Intel Macs should work too, but are untested)
+- A Mac with Apple Silicon or an Intel CPU (both tested, see above)
 - [Homebrew](https://brew.sh)
 - Xcode Command Line Tools: `xcode-select --install`
 - A PS3 Eye camera (USB ID `1415:2000`)
@@ -45,6 +47,23 @@ frames 299  sent 299  queue-full 0  queued 0
 ```
 
 Press `Ctrl-C` to stop. The virtual camera then goes back to OBS's placeholder image.
+
+## Start automatically at login (optional)
+
+`launchd/ps3eye-vcam.plist` runs `capture --vcam` in the background at login and restarts it if it exits; if the camera is unplugged it retries every 30 seconds. Errors go to `vcam-error.log` in this folder. Install it from the repository folder:
+
+```bash
+sed "s#REPO_DIR#$PWD#g" launchd/ps3eye-vcam.plist > ~/Library/LaunchAgents/local.ps3eye.vcam.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.ps3eye.vcam.plist
+```
+
+| Task | Command |
+|---|---|
+| Restart | `launchctl kickstart -k gui/$(id -u)/local.ps3eye.vcam` |
+| Stop until next login | `launchctl bootout gui/$(id -u)/local.ps3eye.vcam` |
+| Remove | stop it, then `rm ~/Library/LaunchAgents/local.ps3eye.vcam.plist` |
+
+While the agent runs, don't start `./capture` by hand: only one process can claim the camera (`LIBUSB_ERROR_ACCESS`). The camera's LED stays on while the agent runs.
 
 ## Resolution and frame rate
 
